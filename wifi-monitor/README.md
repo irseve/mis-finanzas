@@ -16,6 +16,14 @@ De fábrica ya trae **dos redes separadas**: `Totalplay-2.4G-3d18` y `Totalplay-
 confirma en tu celular que siguen llamándose así. Si los cambiaste, usa tus nombres en
 `run-wifi.bat`. Panel del router: `http://192.168.100.1`.
 
+### Antes de empezar: anota la fibra (gratis)
+Mira las luces de la ONT y anótalas: **LOS** debe estar apagada (si parpadea en rojo, no llega
+señal óptica) y **PON** encendida fija. Según el manual del HG6145F, la potencia de recepción
+óptica (Rx) va de **-8 a -29 dBm** y la sensibilidad es de -27 a -29 dBm; si el panel la muestra,
+anótala y compárala al final. Una Rx cercana a -27 dBm o peor, o que cambia mucho, indica fibra o
+conector con problema (reclamo a Totalplay). El manual no dice en qué menú del panel aparece, y el
+firmware de Totalplay puede ocultarla.
+
 ## 2. NAS (Synology DS223j)
 1. Package Center → instala **Container Manager**.
 2. Copia esta carpeta `wifi-monitor/` al NAS (por ejemplo a `/volume1/docker/wifi-monitor`).

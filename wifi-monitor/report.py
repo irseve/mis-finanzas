@@ -56,7 +56,7 @@ def main():
         g("loss_gw", rt) > 1 or g("p95_gw", rt) > 30 or g("disc", rt) > 0)]
     inet_bad = [rt for rt in routes if g("loss_net", rt) > 1 and g("loss_gw", rt) <= 0.5]
     if "cable" in routes and 0 < g("speed", "cable", 1000) < 1000:
-        print("- El puerto negoció menos de 1000 Mbps: revisa el cable o si el puerto del router es de 100 Mbps.")
+        print("- El puerto negoció menos de 1000 Mbps. El HG6145F tiene 4 puertos gigabit, así que sospecha del cable o del puerto: prueba otro cable y otro puerto LAN.")
     if cable_bad:
         print("- El CABLE/PUERTO también tiene fallas: el problema incluye el router o sus puertos.")
         print("  Pide a Total Play que cambie el equipo; un router nuevo detrás de este no lo arregla.")
