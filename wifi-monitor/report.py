@@ -32,6 +32,10 @@ def main():
         "disc": f"sum by(route)(increase(net_wifi_disconnects_total[{w}]))",
         "dbm": f"avg by(route)(avg_over_time(net_wifi_signal_dbm[{w}]))",
         "speed": f"min by(route)(min_over_time(net_link_speed_mbps[{w}]))",
+        "dl": f'avg by(route)(avg_over_time(net_speed_mbps{{direction="down"}}[{w}]))',
+        "ul": f'avg by(route)(avg_over_time(net_speed_mbps{{direction="up"}}[{w}]))',
+        "idle": f'avg by(route)(avg_over_time(net_ping_avg_ms{{target="cloudflare"}}[{w}]))',
+        "loaded": f'avg by(route)(avg_over_time(net_loaded_ping_avg_ms{{direction="down"}}[{w}]))',
     }
     r = {k: q(a.vm_url, v) for k, v in m.items()}
     routes = [x for x in ("cable", "wifi24", "wifi5") if any(x in d for d in r.values())]
@@ -49,8 +53,18 @@ def main():
         print(f"{rt:8}" + "".join(
             f"{(c[2].format(r[c[0]][rt]) if rt in r[c[0]] else '-'):>15}" for c in cols))
 
+    if r["dl"]:
+        print(f"\n{'ruta':8}{'Bajada Mbps':>15}{'Subida Mbps':>15}{'Lat.reposo ms':>15}{'Lat.carga ms':>15}")
+        for rt in routes:
+            f = lambda k: f"{r[k][rt]:.1f}" if rt in r[k] else "-"
+            print(f"{rt:8}{f('dl'):>15}{f('ul'):>15}{f('idle'):>15}{f('loaded'):>15}")
+
     g = lambda k, rt, d=0.0: r[k].get(rt, d)
     print("\nConclusiones:")
+    for rt in routes:
+        if rt in r["loaded"] and rt in r["idle"] and r["loaded"][rt] - r["idle"][rt] > 100:
+            print(f"- {rt}: la latencia sube más de 100 ms bajo carga (bufferbloat): el lag aparece "
+                  "cuando hay descargas o subidas. Ayuda activar SQM/QoS en un router que lo soporte.")
     cable_bad = "cable" in routes and (g("loss_gw", "cable") > 0.5 or g("flaps", "cable") > 0)
     bands_bad = [rt for rt in routes if rt != "cable" and (
         g("loss_gw", rt) > 1 or g("p95_gw", rt) > 30 or g("disc", rt) > 0)]

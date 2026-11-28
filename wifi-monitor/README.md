@@ -63,10 +63,38 @@ Pérdida, latencia y jitter al router, 1.1.1.1 y 8.8.8.8; tiempo de DNS (router 
 en WiFi, señal, canal, velocidad de enlace y desconexiones; en el puerto cable, caídas del
 enlace, velocidad negociada, errores y paquetes descartados.
 
-## Próximos pasos opcionales
-- Alertas por Telegram (Grafana → Alerting) con regla de "más de 3 minutos de falla".
-- Speedtest periódico (por ejemplo Speedtest Tracker, o `speedtest-cli` en la laptop).
+## Mejoras incluidas
+
+### Velocidad y latencia bajo carga (bufferbloat)
+Cada 30 min (`SPEEDTEST_MINUTES`) cada sonda descarga ~25 MB y sube ~10 MB desde Cloudflare y,
+mientras tanto, mide el ping. Sección 5 del dashboard: velocidad real y cuánto sube la latencia
+cuando la línea está ocupada (ahí aparece el "lag" cuando alguien descarga). Gasta ~1.7 GB al día
+por sonda; baja `SPEEDTEST_MINUTES` o ponlo en 0 para desactivarlo. La laptop lo hace una vez
+cada 30 min por banda. Si no aparecen datos, mira el registro de la sonda: si Cloudflare rechaza
+la prueba verás un aviso ahí.
+
+### Avisos por Telegram
+1. En Telegram habla con **@BotFather** → `/newbot` → copia el **token**.
+2. Escríbele cualquier mensaje a tu bot nuevo y abre
+   `https://api.telegram.org/bot<TOKEN>/getUpdates` para ver tu `chat.id`.
+3. Crea un archivo `.env` junto al `docker-compose.yml` (copia `.env.example`) con
+   `TELEGRAM_TOKEN` y `TELEGRAM_CHAT_ID`. No subas ese archivo a GitHub.
+4. En Container Manager recrea el proyecto (Acción → Compilar o Detener y Iniciar).
+5. Prueba: en el contenedor `alerter` ejecuta `python /app/alerter.py --test`.
+
+Avisa cuando: hay pérdida >20 % hasta el router, cuando falla internet con el router bien
+(ISP/ONT), cuando el puerto cambia de estado, cuando el WiFi se desconecta solo, y (opcional,
+`SPEED_MIN_MBPS`) cuando la descarga baja de un umbral. Avisa también al recuperarse, con la
+duración. Si no hay internet, los avisos esperan y salen al volver. Sin token, solo escribe en
+el registro del contenedor.
+
+### Medición más fina
+En `.env`: `PROBE_INTERVAL=5` y `PING_COUNT=3` miden más seguido (a costa de más CPU en el NAS).
+Un corte de menos de unos segundos puede seguir sin verse.
+
+## Siguientes pasos posibles
 - Probar la sonda del cable en otro puerto LAN del router para descartar un puerto malo.
+- Un latido de 1 ping por segundo para registrar cortes muy cortos con su duración.
 
 ## Probar sin NAS
 `python probe/probe.py --role cable --iface eth0 --dry-run --once` imprime las métricas.

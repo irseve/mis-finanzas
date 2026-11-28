@@ -17,6 +17,7 @@ import statistics
 import struct
 import subprocess
 import sys
+import threading
 import time
 import urllib.request
 
@@ -106,7 +107,7 @@ def default_gateway(iface=None):
     return None
 
 
-def measure(route, gateway, iface):
+def measure(route, gateway, iface, count=5):
     targets = dict(EXTERNAL)
     if gateway:
         targets["gateway"] = gateway
@@ -115,7 +116,7 @@ def measure(route, gateway, iface):
         resolvers["router"] = gateway
     out = []
     with cf.ThreadPoolExecutor(8) as ex:
-        pings = {k: ex.submit(ping, v, 5, iface) for k, v in targets.items()}
+        pings = {k: ex.submit(ping, v, count, iface) for k, v in targets.items()}
         dns = {k: ex.submit(dns_query, v) for k, v in resolvers.items()}
         for k, fut in pings.items():
             out += ping_metrics(k, fut.result(), route)
@@ -131,6 +132,74 @@ def measure(route, gateway, iface):
 def outage_metrics(route, has_gateway):
     names = list(EXTERNAL) + (["gateway"] if has_gateway else [])
     return [("net_ping_loss_percent", {"route": route, "target": n}, 100.0) for n in names]
+
+
+# ------------------------------------------------- velocidad y latencia bajo carga
+UA = {"User-Agent": "Mozilla/5.0 (compatible; wifi-monitor)"}
+
+
+def _download(url, timeout=60):
+    got = 0
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
+        while True:
+            chunk = r.read(65536)
+            if not chunk:
+                return got
+            got += len(chunk)
+
+
+def _upload(url, payload, timeout=60):
+    req = urllib.request.Request(url, data=payload, method="POST",
+                                 headers={**UA, "Content-Type": "application/octet-stream"})
+    urllib.request.urlopen(req, timeout=timeout).read()
+    return len(payload)
+
+
+def _loaded(transfer_once, ping_target, iface, ping_count=5):
+    """Transfiere datos sin parar mientras mide ping: da Mbps y latencia bajo carga."""
+    stop = threading.Event()
+    st = {"bytes": 0, "err": None}
+    t0 = time.perf_counter()
+
+    def work():
+        while not stop.is_set():
+            try:
+                st["bytes"] += transfer_once()
+            except Exception as e:  # noqa: BLE001
+                st["err"] = e
+                return
+
+    th = threading.Thread(target=work, daemon=True)
+    th.start()
+    time.sleep(1.0)  # deja que la transferencia tome velocidad
+    res = ping(ping_target, ping_count, iface)
+    stop.set()
+    th.join(timeout=90)
+    elapsed = time.perf_counter() - t0
+    if st["err"]:
+        print(f"[aviso] prueba de velocidad: {st['err']}", file=sys.stderr, flush=True)
+    mbps = st["bytes"] * 8 / 1e6 / elapsed if st["bytes"] else None
+    return mbps, res
+
+
+def speedtest_metrics(route, args, iface):
+    base = args.speedtest_url.rstrip("/")
+    down_n = int(args.speedtest_down_mb * 1e6)
+    payload = bytes(int(args.speedtest_up_mb * 1e6))
+    tests = [("down", lambda: _download(f"{base}/__down?bytes={down_n}")),
+             ("up", lambda: _upload(f"{base}/__up", payload))]
+    out = []
+    for direction, fn in tests:
+        mbps, res = _loaded(fn, args.speedtest_ping_target, iface)
+        labels = {"route": route, "direction": direction}
+        out.append(("net_speed_ok", labels, 0 if mbps is None else 1))
+        if mbps is not None:
+            out.append(("net_speed_mbps", labels, mbps))
+        out.append(("net_loaded_ping_loss_percent", labels, res["loss"]))
+        if res["times"]:
+            out.append(("net_loaded_ping_avg_ms", labels, statistics.mean(res["times"])))
+            out.append(("net_loaded_ping_max_ms", labels, max(res["times"])))
+    return out
 
 
 # ------------------------------------------------------------- puerto cable
@@ -214,6 +283,13 @@ def main():
     ap.add_argument("--wifi-routes", default="wifi24=Totalplay-2.4G-3d18,wifi5=Totalplay-5G-3d18",
                     help="ruta=SSID separadas por coma (rol wifi)")
     ap.add_argument("--switch-minutes", type=float, default=5, help="minutos por banda")
+    ap.add_argument("--ping-count", type=int, default=5, help="pings por medición (más = más fino)")
+    ap.add_argument("--speedtest-minutes", type=float, default=0,
+                    help="cada cuántos minutos medir velocidad y latencia bajo carga (0 = no)")
+    ap.add_argument("--speedtest-down-mb", type=float, default=25, help="MB por descarga")
+    ap.add_argument("--speedtest-up-mb", type=float, default=10, help="MB por subida")
+    ap.add_argument("--speedtest-url", default="https://speed.cloudflare.com")
+    ap.add_argument("--speedtest-ping-target", default="1.1.1.1")
     ap.add_argument("--dry-run", action="store_true", help="imprime en vez de enviar")
     ap.add_argument("--once", action="store_true", help="una sola medición y termina")
     args = ap.parse_args()
@@ -222,7 +298,7 @@ def main():
         sys.exit("El rol wifi solo está implementado para Windows (netsh).")
     routes = [tuple(x.split("=", 1)) for x in args.wifi_routes.split(",")] if args.role == "wifi" else []
 
-    pending, disconnects = [], {r: 0 for r, _ in routes}
+    pending, disconnects, last_speed = [], {r: 0 for r, _ in routes}, {}
     cur, window_start, grace_until, was_connected = 0, 0.0, 0.0, False
     while True:
         cycle_start = time.time()
@@ -259,7 +335,12 @@ def main():
             metrics += link_metrics(args.iface) if args.iface else []
 
         if args.role == "cable" or ok:
-            metrics += measure(route, gateway, args.iface if args.role == "cable" else None)
+            ping_iface = args.iface if args.role == "cable" else None
+            metrics += measure(route, gateway, ping_iface, args.ping_count)
+            if args.speedtest_minutes and \
+                    time.time() - last_speed.get(route, 0) >= args.speedtest_minutes * 60:
+                last_speed[route] = time.time()
+                metrics += speedtest_metrics(route, args, ping_iface)
 
         ts = int(cycle_start * 1000)
         lines = [fmt(n, l, v, ts) for n, l, v in metrics]

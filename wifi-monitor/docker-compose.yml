@@ -37,9 +37,27 @@ services:
     volumes:
       - ./probe:/app:ro
     command: >
-      python /app/probe.py --role cable
+      python -u /app/probe.py --role cable
       --iface ${CABLE_IFACE:-eth0}
       --vm-url http://127.0.0.1:8428
+      --interval ${PROBE_INTERVAL:-15}
+      --ping-count ${PING_COUNT:-5}
+      --speedtest-minutes ${SPEEDTEST_MINUTES:-30}
+
+  # Avisos por Telegram (si no pones token, solo escribe en su registro).
+  alerter:
+    image: python:3.12-alpine
+    restart: unless-stopped
+    depends_on: [victoria]
+    environment:
+      VM_URL: http://victoria:8428
+      TELEGRAM_TOKEN: ${TELEGRAM_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      SPEED_MIN_MBPS: ${SPEED_MIN_MBPS:-0}
+      ALERT_UTC_OFFSET: ${ALERT_UTC_OFFSET:--6}
+    volumes:
+      - ./alerter:/app:ro
+    command: python -u /app/alerter.py
 
 volumes:
   vm-data:
