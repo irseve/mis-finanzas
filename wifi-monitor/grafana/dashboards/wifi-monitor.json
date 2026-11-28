@@ -697,7 +697,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "increase(net_link_carrier_changes_total[1h])",
+     "expr": "delta(net_link_carrier_changes_total[1h])",
      "legendFormat": "{{iface}}",
      "datasource": {
       "type": "prometheus",
@@ -797,7 +797,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "increase(net_link_rx_errors_total[1h]) + increase(net_link_tx_errors_total[1h])",
+     "expr": "delta(net_link_rx_errors_total[1h]) + delta(net_link_tx_errors_total[1h])",
      "legendFormat": "{{iface}}",
      "datasource": {
       "type": "prometheus",
@@ -847,7 +847,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "increase(net_link_rx_dropped_total[1h]) + increase(net_link_tx_dropped_total[1h])",
+     "expr": "delta(net_link_rx_dropped_total[1h]) + delta(net_link_tx_dropped_total[1h])",
      "legendFormat": "{{iface}}",
      "datasource": {
       "type": "prometheus",
