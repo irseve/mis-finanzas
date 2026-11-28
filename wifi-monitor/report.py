@@ -28,7 +28,7 @@ def main():
         "jit_gw": f'avg by(route)(avg_over_time(net_ping_jitter_ms{{target="gateway"}}[{w}]))',
         "loss_net": f'avg by(route)(avg_over_time(net_ping_loss_percent{{target="cloudflare"}}[{w}]))',
         "dns_p95": f'max by(route)(quantile_over_time(0.95, net_dns_ms{{resolver="router"}}[{w}]))',
-        "flaps": f"sum by(route)(delta(net_link_carrier_changes_total[{w}]))",
+        "flaps": f"max by(route)(max_over_time(net_link_carrier_changes_total[{w}]) - min_over_time(net_link_carrier_changes_total[{w}]))",
         "disc": f"sum by(route)(increase(net_wifi_disconnects_total[{w}]))",
         "dbm": f"avg by(route)(avg_over_time(net_wifi_signal_dbm[{w}]))",
         "speed": f"min by(route)(min_over_time(net_link_speed_mbps[{w}]))",
