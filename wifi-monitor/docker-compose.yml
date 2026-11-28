@@ -1,0 +1,46 @@
+# Para el NAS Synology (Container Manager -> Proyecto) o cualquier host con Docker.
+# Copia toda la carpeta wifi-monitor/ al NAS y crea un proyecto apuntando a este archivo.
+services:
+  victoria:
+    image: victoriametrics/victoria-metrics:v1.102.1
+    restart: unless-stopped
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=3        # meses de historial
+      - -memory.allowedPercent=30 # el DS223j tiene 1 GB de RAM
+    volumes:
+      - vm-data:/storage
+    ports:
+      - "8428:8428"
+
+  grafana:
+    image: grafana/grafana-oss:11.2.0
+    restart: unless-stopped
+    depends_on: [victoria]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-cambia-esta-clave}
+      GF_USERS_DEFAULT_THEME: dark
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+
+  # Sonda del puerto de red del propio NAS (ruta "cable").
+  probe-cable:
+    image: python:3.12-alpine
+    restart: unless-stopped
+    depends_on: [victoria]
+    network_mode: host          # para medir la interfaz real del NAS
+    cap_add: [NET_RAW]
+    volumes:
+      - ./probe:/app:ro
+    command: >
+      python /app/probe.py --role cable
+      --iface ${CABLE_IFACE:-eth0}
+      --vm-url http://127.0.0.1:8428
+
+volumes:
+  vm-data:
+  grafana-data:
