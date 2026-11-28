@@ -10,10 +10,11 @@ es solo la radio WiFi del router, el puerto/cable, o el proveedor (ISP).
 
 Todo se guarda en el NAS (VictoriaMetrics) y se ve en Grafana. Costo: $0.
 
-## 1. Router de Total Play
-Separa los nombres de las dos bandas, por ejemplo `Casa-2G` y `Casa-5G` (panel del router →
-WiFi → SSID / desactiva *band steering* o *smart connect*). Si no puedes forzar cada banda, la
-medición por banda no es válida.
+## 1. Router de Total Play (FiberHome HG6145F)
+De fábrica ya trae **dos redes separadas**: `Totalplay-2.4G-3d18` y `Totalplay-5G-3d18`
+(los nombres vienen en la etiqueta de abajo del equipo). No hace falta cambiar nada; solo
+confirma en tu celular que siguen llamándose así. Si los cambiaste, usa tus nombres en
+`run-wifi.bat`. Panel del router: `http://192.168.100.1`.
 
 ## 2. NAS (Synology DS223j)
 1. Package Center → instala **Container Manager**.
@@ -25,9 +26,9 @@ medición por banda no es válida.
 
 ## 3. Laptop con Windows (sondas WiFi)
 1. Instala [Python 3](https://www.python.org/downloads/) (marca *Add to PATH*).
-2. Conéctate una vez a `Casa-2G` y otra a `Casa-5G` con *Conectar automáticamente* activado
+2. Conéctate una vez a cada una de las dos redes con *Conectar automáticamente* activado
    (el script usa esos perfiles guardados; el nombre del perfil debe ser igual al SSID).
-3. Edita `probe\run-wifi.bat`: pon la IP del NAS y los nombres de tus redes.
+3. Edita `probe\run-wifi.bat`: pon la IP del NAS y confirma los nombres de tus redes.
 4. Déjala **cerca del lugar donde falla el WiFi**, conectada a la corriente, y evita que se
    suspenda: `powercfg /change standby-timeout-ac 0` y que cerrar la tapa no haga nada.
 5. Doble clic en `run-wifi.bat` y deja la ventana abierta 5–7 días.

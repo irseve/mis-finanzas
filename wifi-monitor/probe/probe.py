@@ -211,7 +211,7 @@ def main():
     ap.add_argument("--iface", help="interfaz de red (cable: eth0)")
     ap.add_argument("--gateway", help="IP del router (si no, se detecta sola)")
     ap.add_argument("--interval", type=int, default=15, help="segundos entre mediciones")
-    ap.add_argument("--wifi-routes", default="wifi24=Casa-2G,wifi5=Casa-5G",
+    ap.add_argument("--wifi-routes", default="wifi24=Totalplay-2.4G-3d18,wifi5=Totalplay-5G-3d18",
                     help="ruta=SSID separadas por coma (rol wifi)")
     ap.add_argument("--switch-minutes", type=float, default=5, help="minutos por banda")
     ap.add_argument("--dry-run", action="store_true", help="imprime en vez de enviar")
